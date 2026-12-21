@@ -15,7 +15,8 @@ class Weapon(
     val intervalMs: Long,
     val magSize: Int,
     val reloadMs: Long,
-    val color: Int
+    val color: Int,
+    val recoilScale: Float
 )
 
 class RemotePlayer(
@@ -26,6 +27,9 @@ class RemotePlayer(
     var alive: Boolean = true,
     var name: String = "Игрок"
 )
+
+/** Всплывающая цифра урона. */
+class DamageMark(val sx: Float, val sy: Float, val text: String, val at: Long)
 
 class Game {
 
@@ -38,11 +42,12 @@ class Game {
         const val TWO_PI = 6.2831855f
         const val PI_F = 3.1415927f
         const val RESPAWN_MS = 3000L
+        const val PITCH_LIMIT = 0.55f
 
         val WEAPONS = listOf(
-            Weapon("GLOCK-17", 18, 300L, 12, 1200L, 0xFF00E5FF.toInt()),
-            Weapon("M4A1", 11, 105L, 30, 2000L, 0xFFFF2D95.toInt()),
-            Weapon("DMR-55", 55, 1150L, 5, 2500L, 0xFFB14CFF.toInt())
+            Weapon("GLOCK-17", 18, 300L, 12, 1200L, 0xFF00E5FF.toInt(), 1.0f),
+            Weapon("M4A1", 11, 105L, 30, 2000L, 0xFFFF2D95.toInt(), 0.65f),
+            Weapon("DMR-55", 55, 1150L, 5, 2500L, 0xFFB14CFF.toInt(), 1.9f)
         )
 
         val SPAWN = arrayOf(
@@ -66,6 +71,7 @@ class Game {
     var weaponIndex = 0
     var ammo = WEAPONS[0].magSize
     var reloading = false
+    var reloadStart = 0L
     var reloadEnd = 0L
     var lastShot = 0L
     var respawnAt = 0L
@@ -73,19 +79,53 @@ class Game {
     var hitMarkerAt = 0L
     var flashAt = 0L
     var hurtAt = 0L
+    var recoilAt = 0L
 
     var firing = false
     var joyX = 0f
     var joyY = 0f
     var training = false
 
+    /** Чувствительность обзора: свайп и гироскоп. */
+    var swipeSens = 0.0032f
+    var gyroSens = 1.0f
+
     val players = LinkedHashMap<Int, RemotePlayer>()
     val feed = ArrayList<Pair<String, Long>>()
+    val marks = ArrayList<DamageMark>()
 
     var send: ((JSONObject) -> Unit)? = null
     var onShot: ((Int, Int) -> Unit)? = null
 
     val weapon: Weapon get() = WEAPONS[weaponIndex]
+
+    /** Затухание отдачи 0..1. */
+    fun recoilKick(now: Long): Float {
+        val dt = now - recoilAt
+        if (dt < 0L || dt > 190L) return 0f
+        val k = 1f - dt / 190f
+        return k * k
+    }
+
+    /** Обзор свайпом. */
+    fun look(dx: Float, dy: Float) {
+        yaw += dx * swipeSens
+        pitch -= dy * swipeSens * 0.75f
+        if (pitch > PITCH_LIMIT) pitch = PITCH_LIMIT
+        if (pitch < -PITCH_LIMIT) pitch = -PITCH_LIMIT
+        while (yaw > TWO_PI) yaw -= TWO_PI
+        while (yaw < -TWO_PI) yaw += TWO_PI
+    }
+
+    /** Обзор гироскопом: приращение углов в радианах. */
+    fun turn(dYaw: Float, dPitch: Float) {
+        yaw += dYaw * gyroSens
+        pitch += dPitch * gyroSens
+        if (pitch > PITCH_LIMIT) pitch = PITCH_LIMIT
+        if (pitch < -PITCH_LIMIT) pitch = -PITCH_LIMIT
+        while (yaw > TWO_PI) yaw -= TWO_PI
+        while (yaw < -TWO_PI) yaw += TWO_PI
+    }
 
     fun reset() {
         myHp = MAX_HP
@@ -93,6 +133,8 @@ class Game {
         val s = SPAWN[myId % SPAWN.size]
         myX = s[0]
         myZ = s[1]
+        yaw = 0f
+        pitch = 0f
         kills = 0
         deaths = 0
         weaponIndex = 0
@@ -100,6 +142,7 @@ class Game {
         reloading = false
         respawnAt = 0L
         feed.clear()
+        marks.clear()
         players.clear()
     }
 
@@ -113,7 +156,9 @@ class Game {
 
     fun startReload(now: Long) {
         if (reloading) return
+        if (ammo >= weapon.magSize) return
         reloading = true
+        reloadStart = now
         reloadEnd = now + weapon.reloadMs
     }
 
@@ -203,11 +248,14 @@ class Game {
         lastShot = now
         ammo--
         flashAt = now
+        recoilAt = now
         if (ammo <= 0) startReload(now)
         if (vw <= 0 || vh <= 0) return
 
         var best: RemotePlayer? = null
         var bestDist = 999f
+        var bestX = 0f
+        var bestY = 0f
         for (p in players.values) {
             if (!p.alive) continue
             val pr = project(p.x, p.z, vw, vh) ?: continue
@@ -216,10 +264,14 @@ class Game {
             if (abs(pr[0] - vw / 2f) < halfW && abs(pr[1] - vh / 2f) < halfH && pr[3] < bestDist) {
                 best = p
                 bestDist = pr[3]
+                bestX = pr[0]
+                bestY = pr[1]
             }
         }
         val target = best ?: return
         hitMarkerAt = now
+        marks.add(DamageMark(bestX, bestY - vh * 0.02f, "-" + weapon.damage, now))
+        while (marks.size > 8) marks.removeAt(0)
 
         if (training) {
             applyDamage(target.id, weapon.damage, myId)

@@ -2,18 +2,22 @@ package com.hikari.arshooter
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.opengl.Matrix
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Surface
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -26,16 +30,13 @@ import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.math.PI
-import kotlin.math.asin
-import kotlin.math.atan2
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private lateinit var previewView: PreviewView
     private lateinit var overlay: OverlayView
     private lateinit var menuPanel: FrameLayout
-    private lateinit var weaponPanel: FrameLayout
-    private lateinit var weaponBtn: Button
     private lateinit var ipInput: EditText
     private lateinit var statusText: TextView
 
@@ -43,9 +44,20 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var net: Net
     private var sensorManager: SensorManager? = null
 
+    // датчики ориентации
     private val rotMat = FloatArray(9)
-    private val vecIn = floatArrayOf(0f, 0f, -1f, 0f)
-    private val vecOut = FloatArray(4)
+    private val outMat = FloatArray(9)
+    private val orientation = FloatArray(3)
+    private val accel = FloatArray(3)
+    private val mag = FloatArray(3)
+    private var haveAccel = false
+    private var haveMag = false
+    private var sensorInit = false
+    private var lastYaw = 0f
+    private var lastPitch = 0f
+    private var hasGyro = false
+
+    private val weaponShots = intArrayOf(R.drawable.w_glock_show, R.drawable.w_m4_show, R.drawable.w_sniper_show)
 
     private val handler = Handler(Looper.getMainLooper())
     private var running = false
@@ -59,10 +71,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         previewView = findViewById(R.id.previewView)
         overlay = findViewById(R.id.overlay)
         menuPanel = findViewById(R.id.menuPanel)
-        weaponPanel = findViewById(R.id.weaponPanel)
         ipInput = findViewById(R.id.ipInput)
         statusText = findViewById(R.id.statusText)
-        weaponBtn = findViewById(R.id.weaponBtn)
 
         overlay.loadWeaponArt()
         setupWeaponPicker()
@@ -74,6 +84,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         overlay.game = game
         overlay.onExit = { stopGame() }
+        overlay.onLook = { dx, dy -> game.look(dx, dy) }
+        overlay.onFire = { game.tryFire(System.currentTimeMillis(), overlay.width, overlay.height) }
+        overlay.onReload = { game.startReload(System.currentTimeMillis()) }
 
         game.send = { o -> net.send(o) }
         game.onShot = { to, dmg -> sendShot(to, dmg) }
@@ -104,13 +117,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             startGame(true)
         }
 
-        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
-        val rs = sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        if (rs != null) {
-            sensorManager?.registerListener(this, rs, SensorManager.SENSOR_DELAY_GAME)
-        } else {
-            setStatus("Нет гироскопа: обзор будет ограничен")
-        }
+        setupSensors()
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED
@@ -123,6 +130,146 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         lastTick = System.currentTimeMillis()
         handler.post(tick)
     }
+
+    // ---------- оружие в меню ----------
+
+    private fun setupWeaponPicker() {
+        updateWeaponCard()
+        findViewById<Button>(R.id.prevWeapon).setOnClickListener {
+            game.setWeapon((game.weaponIndex + Game.WEAPONS.size - 1) % Game.WEAPONS.size)
+            updateWeaponCard()
+        }
+        findViewById<Button>(R.id.nextWeapon).setOnClickListener {
+            game.setWeapon((game.weaponIndex + 1) % Game.WEAPONS.size)
+            updateWeaponCard()
+        }
+    }
+
+    private fun updateWeaponCard() {
+        val w = Game.WEAPONS[game.weaponIndex]
+        findViewById<ImageView>(R.id.weaponImage).setImageResource(weaponShots[game.weaponIndex])
+        val name = findViewById<TextView>(R.id.weaponName)
+        name.text = w.name
+        name.setTextColor(w.color)
+
+        val tint = ColorStateList.valueOf(w.color)
+        val dmg = findViewById<ProgressBar>(R.id.statDamage)
+        val rate = findViewById<ProgressBar>(R.id.statRate)
+        val mag = findViewById<ProgressBar>(R.id.statMag)
+        dmg.progressTintList = tint
+        rate.progressTintList = tint
+        mag.progressTintList = tint
+        dmg.progress = (w.damage * 100 / 60).coerceIn(5, 100)
+        rate.progress = ((1000f / w.intervalMs) * 10f).toInt().coerceIn(5, 100)
+        mag.progress = (w.magSize * 100 / 30).coerceIn(5, 100)
+    }
+
+    // ---------- датчики ----------
+
+    private fun setupSensors() {
+        sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
+        val sm = sensorManager ?: return
+
+        val rv = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        if (rv != null) {
+            sm.registerListener(this, rv, SensorManager.SENSOR_DELAY_GAME)
+            hasGyro = true
+            return
+        }
+        val grv = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
+        if (grv != null) {
+            sm.registerListener(this, grv, SensorManager.SENSOR_DELAY_GAME)
+            hasGyro = true
+            return
+        }
+        val a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val m = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        if (a != null && m != null) {
+            sm.registerListener(this, a, SensorManager.SENSOR_DELAY_GAME)
+            sm.registerListener(this, m, SensorManager.SENSOR_DELAY_GAME)
+            hasGyro = true
+            return
+        }
+        hasGyro = false
+        setStatus("Датчиков поворота нет: обзор свайпом по правой половине экрана")
+    }
+
+    private fun displayRotation(): Int {
+        return if (Build.VERSION.SDK_INT >= 30) {
+            display?.rotation ?: Surface.ROTATION_0
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.rotation
+        }
+    }
+
+    private fun applyOrientation() {
+        val rot = displayRotation()
+        when (rot) {
+            Surface.ROTATION_90 -> SensorManager.remapCoordinateSystem(
+                rotMat, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, outMat
+            )
+            Surface.ROTATION_270 -> SensorManager.remapCoordinateSystem(
+                rotMat, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, outMat
+            )
+            Surface.ROTATION_180 -> SensorManager.remapCoordinateSystem(
+                rotMat, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, outMat
+            )
+            else -> SensorManager.remapCoordinateSystem(
+                rotMat, SensorManager.AXIS_X, SensorManager.AXIS_Y, outMat
+            )
+        }
+        SensorManager.getOrientation(outMat, orientation)
+        val yaw = orientation[0]
+        val pitch = -orientation[1]
+
+        if (!sensorInit) {
+            lastYaw = yaw
+            lastPitch = pitch
+            sensorInit = true
+            return
+        }
+        var dYaw = yaw - lastYaw
+        val twoPi = (2.0 * PI).toFloat()
+        while (dYaw > PI) dYaw -= twoPi
+        while (dYaw < -PI) dYaw += twoPi
+        val dPitch = pitch - lastPitch
+        lastYaw = yaw
+        lastPitch = pitch
+
+        if (!running) return
+        if (abs(dYaw) < 0.0012f && abs(dPitch) < 0.0012f) return
+        game.turn(dYaw, dPitch)
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        when (event.sensor.type) {
+            Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GAME_ROTATION_VECTOR -> {
+                SensorManager.getRotationMatrixFromVector(rotMat, event.values)
+                applyOrientation()
+            }
+            Sensor.TYPE_ACCELEROMETER -> {
+                System.arraycopy(event.values, 0, accel, 0, 3)
+                haveAccel = true
+                if (haveMag) fuseOrientation()
+            }
+            Sensor.TYPE_MAGNETIC_FIELD -> {
+                System.arraycopy(event.values, 0, mag, 0, 3)
+                haveMag = true
+                if (haveAccel) fuseOrientation()
+            }
+        }
+    }
+
+    private fun fuseOrientation() {
+        if (SensorManager.getRotationMatrix(rotMat, null, accel, mag)) applyOrientation()
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // не требуется
+    }
+
+    // ---------- игровой цикл ----------
 
     private val tick = object : Runnable {
         override fun run() {
@@ -144,35 +291,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-
-    private fun setupWeaponPicker() {
-        val cards = intArrayOf(R.id.card0, R.id.card1, R.id.card2)
-        val names = arrayOf("GLOCK-17", "M4A1", "DMR-55")
-        fun select(i: Int) {
-            game.weaponIndex = i
-            game.ammo = Game.WEAPONS[i].magSize
-            game.reloading = false
-            weaponBtn.text = "ОРУЖИЕ: " + names[i]
-            for (k in cards.indices) {
-                findViewById<View>(cards[k]).isSelected = (k == i)
-            }
-        }
-        for (i in cards.indices) {
-            findViewById<View>(cards[i]).setOnClickListener {
-                select(i)
-                weaponPanel.visibility = View.GONE
-                setStatus("Выбрано оружие: " + names[i])
-            }
-        }
-        select(0)
-        weaponBtn.setOnClickListener {
-            weaponPanel.visibility = if (weaponPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
-        findViewById<Button>(R.id.backBtn).setOnClickListener {
-            weaponPanel.visibility = View.GONE
-        }
-    }
-
     private fun startGame(training: Boolean) {
         game.training = training
         game.reset()
@@ -180,10 +298,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             game.players[99] = RemotePlayer(99, 0f, 2f, 100, true, "Тренажёр")
         }
         menuPanel.visibility = View.GONE
-        weaponPanel.visibility = View.GONE
         overlay.active = true
+        overlay.showHint(7000)
         running = true
         lastTick = System.currentTimeMillis()
+        if (!hasGyro) setStatus("Обзор свайпом по правой части экрана")
     }
 
     private fun stopGame() {
@@ -192,7 +311,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         game.firing = false
         net.stop()
         menuPanel.visibility = View.VISIBLE
-        weaponPanel.visibility = View.GONE
         setStatus("Выход в меню")
     }
 
@@ -281,30 +399,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
-    override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
-        SensorManager.getRotationMatrixFromVector(rotMat, event.values)
-        Matrix.multiplyMV(vecOut, 0, rotMat, 0, vecIn, 0)
-        val newYaw = atan2(vecOut[0], vecOut[2])
-        val newPitch = asin(vecOut[1].coerceIn(-1f, 1f))
-
-        var diff = newYaw - game.yaw
-        val twoPi = (2.0 * PI).toFloat()
-        val piF = PI.toFloat()
-        while (diff > piF) diff -= twoPi
-        while (diff < -piF) diff += twoPi
-        game.yaw += diff * 0.35f
-        game.pitch += (newPitch - game.pitch) * 0.35f
-    }
-
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-        // не требуется
-    }
-
     private fun localIp(): String {
         try {
-            val interfaces = NetworkInterface.getNetworkInterfaces()
-            for (nif in interfaces) {
+            for (nif in NetworkInterface.getNetworkInterfaces()) {
                 if (!nif.isUp || nif.isLoopback) continue
                 for (addr in nif.inetAddresses) {
                     if (addr is Inet4Address && !addr.isLoopbackAddress) {
