@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+  <androidx.camera.view.PreviewView
+      android:id="@+id/cameraPreview"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent" />
+
+  <com.hikari.arshooter.OverlayView
+      android:id="@+id/overlay"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent" />
+
+  <LinearLayout
+      android:id="@+id/menuPanel"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_gravity="center"
+      android:layout_margin="20dp"
+      android:background="#D90B0F14"
+      android:orientation="vertical"
+      android:padding="20dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="AR SHOOTER"
+        android:textColor="#7CF9C4"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/hostInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Хост: не запущен"
+        android:textColor="#B8C7D1"
+        android:textSize="14sp" />
+
+    <EditText
+        android:id="@+id/ipInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:hint="IP хоста, например 192.168.1.42"
+        android:inputType="text"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#6B7A85" />
+
+    <Button
+        android:id="@+id/hostBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Создать комнату" />
+
+    <Button
+        android:id="@+id/joinBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Подключиться" />
+
+    <Button
+        android:id="@+id/soloBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="Тренировка" />
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Все игроки должны быть в одной Wi-Fi сети."
+        android:textColor="#93A4B0"
+        android:textSize="13sp" />
+  </LinearLayout>
+</FrameLayout>
