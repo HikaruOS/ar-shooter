@@ -28,6 +28,7 @@ class OverlayView @JvmOverloads constructor(
     var onLook: ((Float, Float) -> Unit)? = null
     var onFire: (() -> Unit)? = null
     var onReload: (() -> Unit)? = null
+    var onSwitchWeapon: (() -> Unit)? = null
 
     var active = false
 
@@ -64,6 +65,7 @@ class OverlayView @JvmOverloads constructor(
     private var reloadX = 0f
     private var reloadY = 0f
     private var exitRect = RectF()
+    private var switchRect = RectF()
     private var hintUntil = 0L
 
     init {
@@ -92,9 +94,10 @@ class OverlayView @JvmOverloads constructor(
         fireX = w - 84f * d
         fireY = h - 84f * d
         reloadR = 36f * d
-        reloadX = w - 84f * d
-        reloadY = h - 196f * d
+        reloadX = w - 200f * d
+        reloadY = h - 84f * d
         exitRect.set(14f * d, 14f * d, 96f * d, 50f * d)
+        switchRect.set(w - 260f * d, h - 218f * d, w - 10f * d, h - 130f * d)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -197,12 +200,13 @@ class OverlayView @JvmOverloads constructor(
             dropX = curve * 22f * d
         }
 
-        val pivotX = w * 0.52f
-        val pivotY = h * 1.08f
+        val pivotX = w * 0.74f
+        val pivotY = h * 1.02f
         canvas.save()
-        canvas.rotate(idleRot + recRot + dropRot, pivotX, pivotY)
-        val left = w - dw + w * 0.04f + bobX + dropX
-        val top = h - dh + h * 0.08f + bobY + recY + dropY
+        // ствол поднят на 9 градусов: оружие в руках, а не лежит плашмя
+        canvas.rotate(idleRot + recRot + dropRot - 9f, pivotX, pivotY)
+        val left = w - dw + w * 0.02f + bobX + dropX
+        val top = h - dh + h * 0.04f + bobY + recY + dropY
         dst.set(left, top, left + dw, top + dh)
         canvas.drawBitmap(bmp, null, dst, gunPaint)
 
@@ -309,13 +313,16 @@ class OverlayView @JvmOverloads constructor(
         label.textAlign = Paint.Align.RIGHT
         label.textSize = 15f * d
         label.color = g.weapon.color
-        canvas.drawText(wname, w - 20f * d, h - 58f * d, label)
+        canvas.drawText(wname, w - 20f * d, h - 196f * d, label)
         label.textSize = 26f * d
         label.color = if (g.ammo == 0) 0xFFFF2D95.toInt() else 0xFFD9F7FF.toInt()
-        canvas.drawText(g.ammo.toString(), w - 20f * d, h - 30f * d, label)
-        label.textSize = 12f * d
+        canvas.drawText(g.ammo.toString(), w - 20f * d, h - 166f * d, label)
+        label.textSize = 11f * d
         label.color = 0x9900E5FF.toInt()
-        canvas.drawText("/ " + g.weapon.magSize, w - 20f * d, h - 16f * d, label)
+        canvas.drawText("/ " + g.weapon.magSize, w - 20f * d, h - 152f * d, label)
+        label.textSize = 9f * d
+        label.color = 0x6600E5FF
+        canvas.drawText("ТАП: СМЕНА ОРУЖИЯ", w - 20f * d, h - 138f * d, label)
 
         // прогресс перезарядки
         if (g.reloading) {
@@ -444,6 +451,10 @@ class OverlayView @JvmOverloads constructor(
                 val py = e.getY(i)
                 if (exitRect.contains(px, py)) {
                     onExit?.invoke()
+                    return true
+                }
+                if (switchRect.contains(px, py)) {
+                    onSwitchWeapon?.invoke()
                     return true
                 }
                 if (dist(px, py, fireX, fireY) < fireR * 1.25f) {

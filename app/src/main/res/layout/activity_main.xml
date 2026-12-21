@@ -110,6 +110,20 @@
               android:background="@drawable/bg_ghost" />
         </LinearLayout>
 
+
+        <Button
+            android:id="@+id/findBtn"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:text="НАЙТИ КОМНАТУ В СЕТИ"
+            android:textColor="#FF04121A"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.06"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_primary" />
+
         <Button
             android:id="@+id/soloBtn"
             android:layout_width="match_parent"
@@ -273,6 +287,90 @@
               android:fontFamily="monospace"
               android:background="@drawable/bg_ghost" />
         </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </FrameLayout>
+
+  <FrameLayout
+      android:id="@+id/roomPanel"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:visibility="gone"
+      android:background="@drawable/bg_menu">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="КОМНАТА СОЗДАНА"
+          android:textColor="#FFFFFF"
+          android:textSize="18sp"
+          android:letterSpacing="0.22"
+          android:fontFamily="monospace" />
+
+      <View
+          android:layout_width="86dp"
+          android:layout_height="3dp"
+          android:layout_marginTop="8dp"
+          android:layout_marginBottom="14dp"
+          android:background="@color/neon" />
+
+      <TextView
+          android:id="@+id/roomIp"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="192.168.0.0"
+          android:textColor="@color/neon"
+          android:textSize="42sp"
+          android:textStyle="bold"
+          android:letterSpacing="0.06"
+          android:fontFamily="monospace" />
+
+      <TextView
+          android:id="@+id/roomInfo"
+          android:layout_width="420dp"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="10dp"
+          android:gravity="center"
+          android:text="Ждём игроков"
+          android:textColor="#99D9F7FF"
+          android:textSize="11sp"
+          android:fontFamily="monospace" />
+
+      <LinearLayout
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal"
+          android:layout_marginTop="22dp">
+
+        <Button
+            android:id="@+id/startBattleBtn"
+            android:layout_width="190dp"
+            android:layout_height="52dp"
+            android:text="В БОЙ"
+            android:textColor="#FF04121A"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_primary"
+            android:layout_marginRight="10dp" />
+
+        <Button
+            android:id="@+id/cancelRoomBtn"
+            android:layout_width="150dp"
+            android:layout_height="52dp"
+            android:text="ОТМЕНА"
+            android:textColor="@color/text"
+            android:textSize="13sp"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_ghost" />
       </LinearLayout>
     </LinearLayout>
   </FrameLayout>

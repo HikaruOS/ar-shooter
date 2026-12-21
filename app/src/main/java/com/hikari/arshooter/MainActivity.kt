@@ -39,8 +39,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var menuPanel: FrameLayout
     private lateinit var ipInput: EditText
     private lateinit var statusText: TextView
+    private lateinit var roomPanel: FrameLayout
+    private lateinit var roomIp: TextView
+    private lateinit var roomInfo: TextView
 
     private val game = Game()
+    private var chosenWeapon = 0
     private lateinit var audio: Audio
     private lateinit var net: Net
     private var sensorManager: SensorManager? = null
@@ -77,6 +81,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         menuPanel = findViewById(R.id.menuPanel)
         ipInput = findViewById(R.id.ipInput)
         statusText = findViewById(R.id.statusText)
+        roomPanel = findViewById(R.id.roomPanel)
+        roomIp = findViewById(R.id.roomIp)
+        roomInfo = findViewById(R.id.roomInfo)
 
         audio = Audio(this)
         overlay.loadWeaponArt()
@@ -95,6 +102,11 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             game.tryFire(System.currentTimeMillis(), overlay.width, overlay.height)
         }
         overlay.onReload = { game.startReload(System.currentTimeMillis()) }
+        overlay.onSwitchWeapon = {
+            game.setWeapon((game.weaponIndex + 1) % Game.WEAPONS.size)
+            chosenWeapon = game.weaponIndex
+            updateWeaponCard()
+        }
 
         game.send = { o -> net.send(o) }
         game.onShot = { to, dmg -> sendShot(to, dmg) }
@@ -103,9 +115,26 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             if (net.isRunning()) net.stop()
             if (net.startHost()) {
                 val ip = localIp()
-                startGame(false)
-                setStatus("Комната создана. IP для остальных: " + ip)
+                Discovery.startBeacon()
+                roomIp.text = ip
+                roomInfo.text = "Друзьям достаточно нажать НАЙТИ КОМНАТУ, либо ввести этот адрес вручную"
+                roomPanel.visibility = View.VISIBLE
+                setStatus("Комната создана: " + ip)
             }
+        }
+
+        findViewById<Button>(R.id.findBtn).setOnClickListener { findRoom() }
+
+        findViewById<Button>(R.id.startBattleBtn).setOnClickListener {
+            roomPanel.visibility = View.GONE
+            startGame(false)
+        }
+
+        findViewById<Button>(R.id.cancelRoomBtn).setOnClickListener {
+            Discovery.stopBeacon()
+            net.stop()
+            roomPanel.visibility = View.GONE
+            setStatus("Комната закрыта")
         }
 
         findViewById<Button>(R.id.joinBtn).setOnClickListener {
@@ -114,11 +143,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 setStatus("Введи IP хоста")
                 return@setOnClickListener
             }
-            if (net.isRunning()) net.stop()
-            if (net.join(ip)) {
-                startGame(false)
-                setStatus("Подключаюсь к " + ip + " ...")
-            }
+            joinRoom(ip)
         }
 
         findViewById<Button>(R.id.soloBtn).setOnClickListener {
@@ -141,6 +166,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     // ---------- оружие в меню ----------
 
+    private fun findRoom() {
+        setStatus("Ищу комнаты в сети...")
+        val tried = ArrayList<String>()
+        Discovery.scan(3200) { ip ->
+            if (!tried.contains(ip)) {
+                tried.add(ip)
+                runOnUiThread {
+                    ipInput.setText(ip)
+                    joinRoom(ip)
+                }
+            }
+        }
+    }
+
+    private fun joinRoom(ip: String) {
+        if (net.isRunning()) net.stop()
+        if (net.join(ip)) {
+            startGame(false)
+            setStatus("Подключаюсь к " + ip + " ...")
+        }
+    }
+
     private fun setupWeaponPicker() {
         updateWeaponCard()
         findViewById<Button>(R.id.prevWeapon).setOnClickListener {
@@ -154,6 +201,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun updateWeaponCard() {
+        chosenWeapon = game.weaponIndex
         val w = Game.WEAPONS[game.weaponIndex]
         findViewById<ImageView>(R.id.weaponImage).setImageResource(weaponShots[game.weaponIndex])
         val name = findViewById<TextView>(R.id.weaponName)
@@ -312,6 +360,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private fun startGame(training: Boolean) {
         game.training = training
         game.reset()
+        game.setWeapon(chosenWeapon)
         if (training) {
             game.players[99] = RemotePlayer(99, 0f, 2f, 100, true, "Тренажёр")
         }
@@ -328,6 +377,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         overlay.active = false
         game.firing = false
         net.stop()
+        Discovery.stopBeacon()
+        roomPanel.visibility = View.GONE
         menuPanel.visibility = View.VISIBLE
         setStatus("Выход в меню")
     }

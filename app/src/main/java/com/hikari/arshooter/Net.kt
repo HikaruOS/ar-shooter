@@ -171,3 +171,75 @@ class Net(
         clients.clear()
     }
 }
+
+/**
+ * Поиск комнаты в локальной сети: хост рассылает широковещательный маяк,
+ * клиент ловит его и получает IP без ручного ввода.
+ */
+object Discovery {
+    const val PORT = 8766
+    private const val MAGIC = "ARSTRIKE1"
+
+    @Volatile private var beaconing = false
+    private var beaconThread: Thread? = null
+
+    fun startBeacon() {
+        stopBeacon()
+        beaconing = true
+        beaconThread = Thread {
+            var sock: java.net.DatagramSocket? = null
+            try {
+                sock = java.net.DatagramSocket()
+                sock.broadcast = true
+                val data = MAGIC.toByteArray()
+                val addr = java.net.InetAddress.getByName("255.255.255.255")
+                while (beaconing) {
+                    sock.send(java.net.DatagramPacket(data, data.size, addr, PORT))
+                    Thread.sleep(1200)
+                }
+            } catch (e: Exception) {
+                // широковещание может быть запрещено роутером, остаётся ручной IP
+            } finally {
+                try { sock?.close() } catch (ignored: Exception) {}
+            }
+        }.also { it.isDaemon = true; it.start() }
+    }
+
+    fun stopBeacon() {
+        beaconing = false
+        beaconThread?.interrupt()
+        beaconThread = null
+    }
+
+    fun scan(ms: Long, onFound: (String) -> Unit) {
+        Thread {
+            var sock: java.net.DatagramSocket? = null
+            try {
+                sock = java.net.DatagramSocket(null)
+                sock.reuseAddress = true
+                sock.bind(java.net.InetSocketAddress(PORT))
+                sock.soTimeout = 350
+                val buf = ByteArray(64)
+                val deadline = System.currentTimeMillis() + ms
+                val seen = HashSet<String>()
+                while (System.currentTimeMillis() < deadline) {
+                    val packet = java.net.DatagramPacket(buf, buf.size)
+                    try {
+                        sock.receive(packet)
+                        val text = String(packet.data, 0, packet.length)
+                        if (text == MAGIC) {
+                            val ip = packet.address?.hostAddress
+                            if (ip != null && seen.add(ip)) onFound(ip)
+                        }
+                    } catch (e: java.net.SocketTimeoutException) {
+                        // ждём дальше
+                    }
+                }
+            } catch (e: Exception) {
+                // порт занят или сеть недоступна
+            } finally {
+                try { sock?.close() } catch (ignored: Exception) {}
+            }
+        }.also { it.isDaemon = true; it.start() }
+    }
+}

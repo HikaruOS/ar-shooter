@@ -138,8 +138,7 @@ class Game {
         pitch = 0f
         kills = 0
         deaths = 0
-        weaponIndex = 0
-        ammo = WEAPONS[0].magSize
+        ammo = weapon.magSize
         reloading = false
         respawnAt = 0L
         feed.clear()
