@@ -217,11 +217,11 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         }
 
         // джойстик
-        stroke.color = 0x8000E5FF
+        stroke.color = 0x8000E5FF.toInt()
         stroke.strokeWidth = 2f * d
         canvas.drawCircle(joyX, joyY, joyR, stroke)
         fill.style = Paint.Style.FILL
-        fill.color = 0x5500E5FF
+        fill.color = 0x5500E5FF.toInt()
         canvas.drawCircle(joyX + g.joyX * joyR * 0.7f, joyY - g.joyY * joyR * 0.7f, joyR * 0.35f, fill)
 
         // кнопка огня
@@ -235,7 +235,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         canvas.drawText("ОГОНЬ", fireX, fireY + 5f * d, label)
 
         // перезарядка
-        fill.color = 0x5500E5FF
+        fill.color = 0x5500E5FF.toInt()
         canvas.drawCircle(reloadX, reloadY, reloadR, fill)
         label.textSize = 12f * d
         canvas.drawText("ПЕРЕЗ.", reloadX, reloadY + 4f * d, label)
