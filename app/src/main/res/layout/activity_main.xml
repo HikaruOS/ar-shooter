@@ -2,10 +2,10 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@color/ink">
 
   <androidx.camera.view.PreviewView
-      android:id="@+id/cameraPreview"
+      android:id="@+id/previewView"
       android:layout_width="match_parent"
       android:layout_height="match_parent" />
 
@@ -14,71 +14,280 @@
       android:layout_width="match_parent"
       android:layout_height="match_parent" />
 
-  <LinearLayout
+  <FrameLayout
       android:id="@+id/menuPanel"
       android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_gravity="center"
-      android:layout_margin="20dp"
-      android:background="#D90B0F14"
-      android:orientation="vertical"
-      android:padding="20dp">
+      android:layout_height="match_parent"
+      android:background="#E6050812">
 
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="AR SHOOTER"
-        android:textColor="#7CF9C4"
-        android:textSize="26sp"
-        android:textStyle="bold" />
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:paddingLeft="48dp"
+        android:paddingRight="48dp">
 
-    <TextView
-        android:id="@+id/hostInfo"
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="AR STRIKE"
+          android:textColor="@color/neon"
+          android:textSize="42sp"
+          android:letterSpacing="0.22"
+          android:fontFamily="monospace"
+          android:textStyle="bold"
+          android:shadowColor="#9900E5FF"
+          android:shadowRadius="18" />
+
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="P2P  ·  ДО 4 ИГРОКОВ  ·  КАМЕРА"
+          android:textColor="@color/magenta"
+          android:textSize="12sp"
+          android:letterSpacing="0.3"
+          android:fontFamily="monospace"
+          android:layout_marginTop="2dp"
+          android:layout_marginBottom="18dp" />
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/hostBtn"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:text="СОЗДАТЬ"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_button"
+            android:layout_marginRight="8dp" />
+
+        <Button
+            android:id="@+id/joinBtn"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:text="ВОЙТИ"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_button"
+            android:layout_marginRight="8dp" />
+
+        <Button
+            android:id="@+id/soloBtn"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:text="ТРЕНИРОВКА"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_button" />
+      </LinearLayout>
+
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal"
+          android:layout_marginTop="10dp">
+
+        <EditText
+            android:id="@+id/ipInput"
+            android:layout_width="0dp"
+            android:layout_height="50dp"
+            android:layout_weight="1"
+            android:hint="IP хоста, например 192.168.1.5"
+            android:textColorHint="#6600E5FF"
+            android:textColor="@color/text"
+            android:textSize="14sp"
+            android:fontFamily="monospace"
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp"
+            android:background="@drawable/bg_input"
+            android:inputType="text"
+            android:maxLines="1"
+            android:layout_marginRight="8dp" />
+
+        <Button
+            android:id="@+id/weaponBtn"
+            android:layout_width="190dp"
+            android:layout_height="50dp"
+            android:text="ОРУЖИЕ: GLOCK-17"
+            android:textColor="@color/neon"
+            android:textSize="12sp"
+            android:fontFamily="monospace"
+            android:background="@drawable/bg_button" />
+      </LinearLayout>
+
+      <TextView
+          android:id="@+id/statusText"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="14dp"
+          android:text="Готов к запуску"
+          android:textColor="#8A00E5FF"
+          android:textSize="12sp"
+          android:fontFamily="monospace" />
+    </LinearLayout>
+  </FrameLayout>
+
+  <FrameLayout
+      android:id="@+id/weaponPanel"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:background="#F2050812"
+      android:visibility="gone">
+
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Хост: не запущен"
-        android:textColor="#B8C7D1"
-        android:textSize="14sp" />
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:paddingLeft="40dp"
+        android:paddingRight="40dp">
 
-    <EditText
-        android:id="@+id/ipInput"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:hint="IP хоста, например 192.168.1.42"
-        android:inputType="text"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#6B7A85" />
+      <TextView
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:text="ВЫБОР ОРУЖИЯ"
+          android:textColor="@color/neon"
+          android:textSize="20sp"
+          android:letterSpacing="0.2"
+          android:fontFamily="monospace"
+          android:textStyle="bold"
+          android:layout_marginBottom="14dp" />
 
-    <Button
-        android:id="@+id/hostBtn"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="Создать комнату" />
+      <LinearLayout
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal">
+        <LinearLayout
+            android:id="@+id/card0"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/bg_card">
 
-    <Button
-        android:id="@+id/joinBtn"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Подключиться" />
+          <ImageView
+              android:layout_width="match_parent"
+              android:layout_height="92dp"
+              android:src="@drawable/w_glock_show"
+              android:scaleType="fitCenter"
+              android:contentDescription="GLOCK-17" />
 
-    <Button
-        android:id="@+id/soloBtn"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:text="Тренировка" />
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="GLOCK-17"
+              android:textColor="@color/neon"
+              android:textSize="16sp"
+              android:fontFamily="monospace"
+              android:textStyle="bold"
+              android:layout_marginTop="8dp" />
 
-    <TextView
-        android:id="@+id/statusText"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="Все игроки должны быть в одной Wi-Fi сети."
-        android:textColor="#93A4B0"
-        android:textSize="13sp" />
-  </LinearLayout>
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="18 УРОНА · 300 МС · 12"
+              android:textColor="@color/text"
+              android:textSize="10sp"
+              android:fontFamily="monospace"
+              android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/card1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/bg_card">
+
+          <ImageView
+              android:layout_width="match_parent"
+              android:layout_height="92dp"
+              android:src="@drawable/w_m4_show"
+              android:scaleType="fitCenter"
+              android:contentDescription="M4A1" />
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="M4A1"
+              android:textColor="@color/neon"
+              android:textSize="16sp"
+              android:fontFamily="monospace"
+              android:textStyle="bold"
+              android:layout_marginTop="8dp" />
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="11 УРОНА · 105 МС · 30"
+              android:textColor="@color/text"
+              android:textSize="10sp"
+              android:fontFamily="monospace"
+              android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/card2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:layout_marginRight="10dp"
+            android:background="@drawable/bg_card">
+
+          <ImageView
+              android:layout_width="match_parent"
+              android:layout_height="92dp"
+              android:src="@drawable/w_sniper_show"
+              android:scaleType="fitCenter"
+              android:contentDescription="DMR-55" />
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="DMR-55"
+              android:textColor="@color/neon"
+              android:textSize="16sp"
+              android:fontFamily="monospace"
+              android:textStyle="bold"
+              android:layout_marginTop="8dp" />
+
+          <TextView
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="55 УРОНА · 1150 МС · 5"
+              android:textColor="@color/text"
+              android:textSize="10sp"
+              android:fontFamily="monospace"
+              android:layout_marginTop="3dp" />
+        </LinearLayout>
+      </LinearLayout>
+
+      <Button
+          android:id="@+id/backBtn"
+          android:layout_width="160dp"
+          android:layout_height="46dp"
+          android:layout_marginTop="16dp"
+          android:text="НАЗАД"
+          android:textColor="@color/text"
+          android:textSize="13sp"
+          android:fontFamily="monospace"
+          android:background="@drawable/bg_button" />
+    </LinearLayout>
+  </FrameLayout>
 </FrameLayout>

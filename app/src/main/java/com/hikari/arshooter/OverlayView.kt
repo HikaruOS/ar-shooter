@@ -1,6 +1,8 @@
 package com.hikari.arshooter
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -17,6 +19,16 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
     var game: Game? = null
     var active = false
     var onExit: (() -> Unit)? = null
+
+    private val weaponArt = arrayOfNulls<Bitmap>(3)
+    private val alphaPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    fun loadWeaponArt() {
+        val ids = intArrayOf(R.drawable.w_glock_hud, R.drawable.w_m4_hud, R.drawable.w_sniper_hud)
+        for (i in ids.indices) {
+            weaponArt[i] = BitmapFactory.decodeResource(resources, ids[i])
+        }
+    }
 
     private val d = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -143,29 +155,25 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         val w = width.toFloat()
         val h = height.toFloat()
         val now = System.currentTimeMillis()
-        val recoil = if (now - g.flashAt < 90L) 1f - (now - g.flashAt) / 90f else 0f
-        val bx = w * 0.70f
-        val by = h * 0.99f - recoil * 20f * d
+        val recoil = if (now - g.flashAt < 110L) 1f - (now - g.flashAt) / 110f else 0f
+        val bmp = weaponArt[g.weaponIndex % weaponArt.size] ?: return
 
-        fill.style = Paint.Style.FILL
-        fill.color = 0xE6232A31.toInt()
+        val targetW = w * 0.46f
+        val scale = targetW / bmp.width
+        val dw = bmp.width * scale
+        val dh = bmp.height * scale
+        val bob = (Math.sin(now / 420.0) * 3.0 * d).toFloat() * (if (Math.abs(g.joyY) > 0.1f || Math.abs(g.joyX) > 0.1f) 1f else 0.35f)
+        val left = w - dw + w * 0.06f
+        val top = h - dh + h * 0.10f - recoil * 26f * d + bob
 
-        if (g.weaponIndex == 0) {
-            canvas.drawRoundRect(bx, by - h * 0.16f, bx + w * 0.15f, by - h * 0.10f, 6f * d, 6f * d, fill)
-            canvas.drawRoundRect(bx + w * 0.03f, by - h * 0.11f, bx + w * 0.09f, by, 5f * d, 5f * d, fill)
-        } else if (g.weaponIndex == 1) {
-            canvas.drawRoundRect(bx - w * 0.06f, by - h * 0.15f, bx + w * 0.22f, by - h * 0.11f, 5f * d, 5f * d, fill)
-            canvas.drawRoundRect(bx + w * 0.04f, by - h * 0.12f, bx + w * 0.12f, by + h * 0.01f, 5f * d, 5f * d, fill)
-            canvas.drawRoundRect(bx + w * 0.14f, by - h * 0.13f, bx + w * 0.21f, by - h * 0.075f, 4f * d, 4f * d, fill)
-        } else {
-            canvas.drawRoundRect(bx - w * 0.10f, by - h * 0.15f, bx + w * 0.30f, by - h * 0.12f, 4f * d, 4f * d, fill)
-            canvas.drawRoundRect(bx + w * 0.02f, by - h * 0.19f, bx + w * 0.16f, by - h * 0.155f, 4f * d, 4f * d, fill)
-            canvas.drawRoundRect(bx + w * 0.06f, by - h * 0.12f, bx + w * 0.14f, by + h * 0.02f, 5f * d, 5f * d, fill)
-        }
+        val dst = RectF(left, top, left + dw, top + dh)
+        alphaPaint.alpha = 255
+        canvas.drawBitmap(bmp, null, dst, alphaPaint)
 
         if (recoil > 0f) {
-            fill.color = Color.argb((230 * recoil).toInt(), 255, 220, 120)
-            canvas.drawCircle(bx + w * 0.22f, by - h * 0.13f, 24f * d * recoil, fill)
+            fill.style = Paint.Style.FILL
+            fill.color = Color.argb((210 * recoil).toInt(), 0, 229, 255)
+            canvas.drawCircle(left + dw * 0.20f, top + dh * 0.34f, 26f * d * recoil, fill)
         }
     }
 
@@ -175,7 +183,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         val now = System.currentTimeMillis()
 
         // прицел
-        stroke.color = 0xFFB9FFE0.toInt()
+        stroke.color = 0xFF00E5FF.toInt()
         stroke.strokeWidth = 1.6f * d
         canvas.drawCircle(w / 2f, h / 2f, 14f * d, stroke)
         canvas.drawLine(w / 2f - 26f * d, h / 2f, w / 2f - 10f * d, h / 2f, stroke)
@@ -209,17 +217,17 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         }
 
         // джойстик
-        stroke.color = 0x66FFFFFF
+        stroke.color = 0x8000E5FF
         stroke.strokeWidth = 2f * d
         canvas.drawCircle(joyX, joyY, joyR, stroke)
         fill.style = Paint.Style.FILL
-        fill.color = 0x44FFFFFF
+        fill.color = 0x5500E5FF
         canvas.drawCircle(joyX + g.joyX * joyR * 0.7f, joyY - g.joyY * joyR * 0.7f, joyR * 0.35f, fill)
 
         // кнопка огня
-        fill.color = if (g.reloading) 0x33FFD166 else 0x552BD98A
+        fill.color = if (g.reloading) 0x33FFD166 else 0x55FF2D95
         canvas.drawCircle(fireX, fireY, fireR, fill)
-        stroke.color = if (g.reloading) 0xFFFFD166.toInt() else 0xFF7CF9C4.toInt()
+        stroke.color = if (g.reloading) 0xFFFFD166.toInt() else 0xFFFF2D95.toInt()
         stroke.strokeWidth = 3f * d
         canvas.drawCircle(fireX, fireY, fireR, stroke)
         label.textSize = 15f * d
@@ -227,14 +235,14 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         canvas.drawText("ОГОНЬ", fireX, fireY + 5f * d, label)
 
         // перезарядка
-        fill.color = 0x44FFFFFF
+        fill.color = 0x5500E5FF
         canvas.drawCircle(reloadX, reloadY, reloadR, fill)
         label.textSize = 12f * d
         canvas.drawText("ПЕРЕЗ.", reloadX, reloadY + 4f * d, label)
 
         // оружие
         fill.style = Paint.Style.FILL
-        fill.color = 0xAA0B0F14.toInt()
+        fill.color = 0xCC05070E.toInt()
         canvas.drawRoundRect(weaponRect, 10f * d, 10f * d, fill)
         stroke.color = g.weapon.color
         stroke.strokeWidth = 2f * d
@@ -250,7 +258,7 @@ class OverlayView(context: Context, attrs: AttributeSet?) : View(context, attrs)
         label.textAlign = Paint.Align.CENTER
 
         // выход
-        fill.color = 0xAA0B0F14.toInt()
+        fill.color = 0xCC05070E.toInt()
         canvas.drawRoundRect(exitRect, 10f * d, 10f * d, fill)
         label.textSize = 12f * d
         label.color = 0xFFB8C7D1.toInt()

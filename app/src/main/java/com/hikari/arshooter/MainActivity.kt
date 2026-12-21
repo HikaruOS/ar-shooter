@@ -13,7 +13,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -33,8 +33,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private lateinit var previewView: PreviewView
     private lateinit var overlay: OverlayView
-    private lateinit var menuPanel: LinearLayout
-    private lateinit var hostInfo: TextView
+    private lateinit var menuPanel: FrameLayout
+    private lateinit var weaponPanel: FrameLayout
+    private lateinit var weaponBtn: Button
     private lateinit var ipInput: EditText
     private lateinit var statusText: TextView
 
@@ -55,12 +56,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        previewView = findViewById(R.id.cameraPreview)
+        previewView = findViewById(R.id.previewView)
         overlay = findViewById(R.id.overlay)
         menuPanel = findViewById(R.id.menuPanel)
-        hostInfo = findViewById(R.id.hostInfo)
+        weaponPanel = findViewById(R.id.weaponPanel)
         ipInput = findViewById(R.id.ipInput)
         statusText = findViewById(R.id.statusText)
+        weaponBtn = findViewById(R.id.weaponBtn)
+
+        overlay.loadWeaponArt()
+        setupWeaponPicker()
 
         net = Net(
             { msg -> handle(msg) },
@@ -77,7 +82,6 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             if (net.isRunning()) net.stop()
             if (net.startHost()) {
                 val ip = localIp()
-                hostInfo.text = "Хост: " + ip + ":" + Net.PORT
                 startGame(false)
                 setStatus("Комната создана. IP для остальных: " + ip)
             }
@@ -140,6 +144,35 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
+
+    private fun setupWeaponPicker() {
+        val cards = intArrayOf(R.id.card0, R.id.card1, R.id.card2)
+        val names = arrayOf("GLOCK-17", "M4A1", "DMR-55")
+        fun select(i: Int) {
+            game.weaponIndex = i
+            game.ammo = Game.WEAPONS[i].magSize
+            game.reloading = false
+            weaponBtn.text = "ОРУЖИЕ: " + names[i]
+            for (k in cards.indices) {
+                findViewById<View>(cards[k]).isSelected = (k == i)
+            }
+        }
+        for (i in cards.indices) {
+            findViewById<View>(cards[i]).setOnClickListener {
+                select(i)
+                weaponPanel.visibility = View.GONE
+                setStatus("Выбрано оружие: " + names[i])
+            }
+        }
+        select(0)
+        weaponBtn.setOnClickListener {
+            weaponPanel.visibility = if (weaponPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        findViewById<Button>(R.id.backBtn).setOnClickListener {
+            weaponPanel.visibility = View.GONE
+        }
+    }
+
     private fun startGame(training: Boolean) {
         game.training = training
         game.reset()
@@ -147,6 +180,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             game.players[99] = RemotePlayer(99, 0f, 2f, 100, true, "Тренажёр")
         }
         menuPanel.visibility = View.GONE
+        weaponPanel.visibility = View.GONE
         overlay.active = true
         running = true
         lastTick = System.currentTimeMillis()
@@ -158,7 +192,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         game.firing = false
         net.stop()
         menuPanel.visibility = View.VISIBLE
-        hostInfo.text = "Хост: не запущен"
+        weaponPanel.visibility = View.GONE
         setStatus("Выход в меню")
     }
 

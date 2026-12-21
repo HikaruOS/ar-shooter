@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="neon">#00E5FF</color>
+  <color name="neon_dim">#6600E5FF</color>
+  <color name="magenta">#FF2D95</color>
+  <color name="ink">#05070E</color>
+  <color name="text">#D9F7FF</color>
+</resources>

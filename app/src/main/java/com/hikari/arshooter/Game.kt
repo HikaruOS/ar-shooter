@@ -40,9 +40,9 @@ class Game {
         const val RESPAWN_MS = 3000L
 
         val WEAPONS = listOf(
-            Weapon("ПИСТОЛЕТ", 18, 300L, 12, 1200L, 0xFF7CF9C4.toInt()),
-            Weapon("АВТОМАТ", 11, 105L, 30, 2000L, 0xFFFFD166.toInt()),
-            Weapon("СНАЙПЕРКА", 55, 1150L, 5, 2500L, 0xFFFF6B6B.toInt())
+            Weapon("GLOCK-17", 18, 300L, 12, 1200L, 0xFF00E5FF.toInt()),
+            Weapon("M4A1", 11, 105L, 30, 2000L, 0xFFFF2D95.toInt()),
+            Weapon("DMR-55", 55, 1150L, 5, 2500L, 0xFFB14CFF.toInt())
         )
 
         val SPAWN = arrayOf(
