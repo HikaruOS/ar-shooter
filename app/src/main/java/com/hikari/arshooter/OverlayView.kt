@@ -161,8 +161,15 @@ class OverlayView @JvmOverloads constructor(
         val h = height.toFloat()
         val bmp = weaponArt[g.weaponIndex % weaponArt.size] ?: return
 
-        val targetW = w * 0.60f
-        val scale = targetW / bmp.width
+        // масштаб по высоте экрана: у каждого оружия свой размер в кадре
+        val heightShare = when (g.weaponIndex) {
+            0 -> 0.50f
+            1 -> 0.56f
+            else -> 0.60f
+        }
+        val maxH = h * heightShare
+        val maxW = w * 0.66f
+        val scale = minOf(maxH / bmp.height, maxW / bmp.width)
         val dw = bmp.width * scale
         val dh = bmp.height * scale
 
@@ -194,16 +201,16 @@ class OverlayView @JvmOverloads constructor(
         val pivotY = h * 1.08f
         canvas.save()
         canvas.rotate(idleRot + recRot + dropRot, pivotX, pivotY)
-        val left = w - dw * 0.93f + bobX + dropX
-        val top = h - dh * 0.88f + bobY + recY + dropY
+        val left = w - dw + w * 0.04f + bobX + dropX
+        val top = h - dh + h * 0.08f + bobY + recY + dropY
         dst.set(left, top, left + dw, top + dh)
         canvas.drawBitmap(bmp, null, dst, gunPaint)
 
         // дульная вспышка у среза ствола
         if (now - g.flashAt < 70L) {
             val k = 1f - (now - g.flashAt) / 70f
-            val mx = left + dw * 0.10f
-            val my = top + dh * 0.30f
+            val mx = left + dw * 0.05f
+            val my = top + dh * 0.36f
             fill.style = Paint.Style.FILL
             fill.color = Color.argb((170 * k).toInt(), 0, 229, 255)
             canvas.drawCircle(mx, my, 30f * d * k, fill)

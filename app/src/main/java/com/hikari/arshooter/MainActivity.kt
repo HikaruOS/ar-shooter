@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var statusText: TextView
 
     private val game = Game()
+    private lateinit var audio: Audio
     private lateinit var net: Net
     private var sensorManager: SensorManager? = null
 
@@ -63,6 +64,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
     private var running = false
     private var lastTick = 0L
     private var lastState = 0L
+    private var lastFlash = 0L
+    private var lastHit = 0L
+    private var lastReloading = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +78,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         ipInput = findViewById(R.id.ipInput)
         statusText = findViewById(R.id.statusText)
 
+        audio = Audio(this)
         overlay.loadWeaponArt()
         setupWeaponPicker()
 
@@ -85,7 +90,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         overlay.game = game
         overlay.onExit = { stopGame() }
         overlay.onLook = { dx, dy -> game.look(dx, dy) }
-        overlay.onFire = { game.tryFire(System.currentTimeMillis(), overlay.width, overlay.height) }
+        overlay.onFire = {
+            if (game.ammo <= 0) audio.empty()
+            game.tryFire(System.currentTimeMillis(), overlay.width, overlay.height)
+        }
         overlay.onReload = { game.startReload(System.currentTimeMillis()) }
 
         game.send = { o -> net.send(o) }
@@ -281,6 +289,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             if (running) {
                 game.update(dt, now)
                 if (game.firing) game.tryFire(now, overlay.width, overlay.height)
+                if (game.flashAt != lastFlash) {
+                    lastFlash = game.flashAt
+                    audio.shot(game.weaponIndex)
+                }
+                if (game.reloading && !lastReloading) audio.reload()
+                lastReloading = game.reloading
+                if (game.hitMarkerAt != lastHit) {
+                    lastHit = game.hitMarkerAt
+                    audio.hit()
+                }
                 if (now - lastState > 100L) {
                     lastState = now
                     game.sendState()
@@ -425,6 +443,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         running = false
         handler.removeCallbacksAndMessages(null)
         net.stop()
+        audio.release()
         sensorManager?.unregisterListener(this)
     }
 }

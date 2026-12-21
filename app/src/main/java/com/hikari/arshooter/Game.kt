@@ -76,6 +76,7 @@ class Game {
     var lastShot = 0L
     var respawnAt = 0L
 
+    var camKick = 0f
     var hitMarkerAt = 0L
     var flashAt = 0L
     var hurtAt = 0L
@@ -191,6 +192,7 @@ class Game {
             if (myZ < -9f) myZ = -9f
         }
 
+        camKick *= (1f - dt * 9f).coerceAtLeast(0f)
         if (training) updateBot(now)
     }
 
@@ -233,7 +235,7 @@ class Game {
         val focal = (vw / 2f) / tan(FOV / 2f)
         val sx = vw / 2f + tan(rel) * focal
         val vert = atan2(BODY / 2f - EYE, dist)
-        val sy = vh / 2f - tan(vert - pitch) * focal
+        val sy = vh / 2f - tan(vert - pitch - camKick) * focal
         val h = focal * BODY / dist
         return floatArrayOf(sx, sy, h, dist)
     }
@@ -249,6 +251,7 @@ class Game {
         ammo--
         flashAt = now
         recoilAt = now
+        camKick += 0.010f * weapon.recoilScale
         if (ammo <= 0) startReload(now)
         if (vw <= 0 || vh <= 0) return
 
