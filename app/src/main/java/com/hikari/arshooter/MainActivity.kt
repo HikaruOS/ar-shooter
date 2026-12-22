@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashGuard()
         setContentView(R.layout.activity_main)
 
         previewView = findViewById(R.id.previewView)
@@ -97,10 +98,12 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             { text -> setStatus(text) }
         )
 
+        showLastCrash()
+
         overlay.game = game
         overlay.onExit = { stopGame() }
 
-        weaponView = findViewById(R.id.weapon3d)
+        weaponView = findViewById<WeaponView?>(R.id.weapon3d) ?: WeaponView(this)
         overlay.useSprite = !weaponView.ready
         mqtt = MqttNet({ msg -> handle(msg) }, { text -> setStatus(text) })
         overlay.onLook = { dx, dy -> game.look(dx, dy) }
@@ -544,6 +547,34 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private fun setStatus(text: String) {
         runOnUiThread { statusText.text = text }
+    }
+
+    /** Пишем причину падения в файл, чтобы показать её на следующем запуске. */
+    private fun installCrashGuard() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val file = java.io.File(filesDir, "last_crash.txt")
+                file.writeText(error.toString() + "\n" + error.stackTraceToString())
+            } catch (ignored: Throwable) {
+                // файл не записался, ничего не поделать
+            }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    /** Показываем прошлое падение, если оно было. */
+    private fun showLastCrash() {
+        try {
+            val file = java.io.File(filesDir, "last_crash.txt")
+            if (!file.exists()) return
+            val text = file.readText().trim()
+            file.delete()
+            if (text.isNotEmpty()) {
+                statusText.text = "Прошлый запуск упал: " + text.take(220)
+            }
+        } catch (ignored: Throwable) {
+        }
     }
 
     override fun onDestroy() {

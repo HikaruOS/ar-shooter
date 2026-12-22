@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.view.Choreographer
 import android.view.Surface
+import android.util.AttributeSet
 import android.view.SurfaceView
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
@@ -30,7 +31,10 @@ import kotlin.math.sin
  * Настоящая 3D-модель оружия в руках: рендер Filament на прозрачном слое поверх камеры.
  * Если движок не поднялся, приложение остаётся на спрайтах.
  */
-class WeaponView(context: Context) : SurfaceView(context), Choreographer.FrameCallback {
+class WeaponView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null
+) : SurfaceView(context, attrs), Choreographer.FrameCallback {
 
     var ready = false
         private set
