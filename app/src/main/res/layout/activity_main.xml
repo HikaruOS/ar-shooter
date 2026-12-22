@@ -30,12 +30,18 @@
         android:paddingBottom="26dp"
         android:gravity="center_vertical">
 
-      <LinearLayout
+      <ScrollView
           android:layout_width="0dp"
-          android:layout_height="wrap_content"
+          android:layout_height="match_parent"
           android:layout_weight="1"
-          android:orientation="vertical"
-          android:layout_marginRight="28dp">
+          android:layout_marginRight="28dp"
+          android:fillViewport="true"
+          android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
         <TextView
             android:layout_width="wrap_content"
@@ -111,6 +117,40 @@
         </LinearLayout>
 
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="10dp">
+
+          <EditText
+              android:id="@+id/codeInput"
+              android:layout_width="0dp"
+              android:layout_height="50dp"
+              android:layout_weight="1"
+              android:background="@drawable/bg_input"
+              android:hint="КОД КОМНАТЫ"
+              android:inputType="text"
+              android:paddingLeft="14dp"
+              android:paddingRight="14dp"
+              android:textColor="@color/text"
+              android:textColorHint="#66FFFFFF"
+              android:textSize="13sp"
+              android:fontFamily="monospace"
+              android:layout_marginRight="8dp" />
+
+          <Button
+              android:id="@+id/codeBtn"
+              android:layout_width="150dp"
+              android:layout_height="50dp"
+              android:background="@drawable/bg_primary"
+              android:text="ПО КОДУ"
+              android:textColor="#04121A"
+              android:textSize="12sp"
+              android:fontFamily="monospace"
+              android:textStyle="bold" />
+        </LinearLayout>
+
         <Button
             android:id="@+id/findBtn"
             android:layout_width="match_parent"
@@ -144,7 +184,8 @@
             android:textColor="#8000E5FF"
             android:textSize="11sp"
             android:fontFamily="monospace" />
-      </LinearLayout>
+              </LinearLayout>
+      </ScrollView>
 
       <LinearLayout
           android:layout_width="330dp"
@@ -374,4 +415,10 @@
       </LinearLayout>
     </LinearLayout>
   </FrameLayout>
+
+  <com.hikari.arshooter.WeaponView
+      android:id="@+id/weapon3d"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:visibility="gone" />
 </FrameLayout>

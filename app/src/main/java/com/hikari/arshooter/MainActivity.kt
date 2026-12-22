@@ -45,6 +45,9 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
     private val game = Game()
     private var chosenWeapon = 0
+    private lateinit var mqtt: MqttNet
+    private var mqttMode = false
+    private lateinit var weaponView: WeaponView
     private lateinit var audio: Audio
     private lateinit var net: Net
     private var sensorManager: SensorManager? = null
@@ -96,6 +99,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
 
         overlay.game = game
         overlay.onExit = { stopGame() }
+
+        weaponView = findViewById(R.id.weapon3d)
+        overlay.useSprite = !weaponView.ready
+        mqtt = MqttNet({ msg -> handle(msg) }, { text -> setStatus(text) })
         overlay.onLook = { dx, dy -> game.look(dx, dy) }
         overlay.onFire = {
             if (game.ammo <= 0) audio.empty()
@@ -108,8 +115,15 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             updateWeaponCard()
         }
 
-        game.send = { o -> net.send(o) }
-        game.onShot = { to, dmg -> sendShot(to, dmg) }
+        game.send = { o -> publish(o) }
+        game.onShot = { to, dmg ->
+            val o = JSONObject()
+            o.put("t", "shoot")
+            o.put("id", game.myId)
+            o.put("to", to)
+            o.put("dmg", dmg)
+            publish(o)
+        }
 
         findViewById<Button>(R.id.hostBtn).setOnClickListener {
             if (net.isRunning()) net.stop()
@@ -124,6 +138,28 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
 
         findViewById<Button>(R.id.findBtn).setOnClickListener { findRoom() }
+
+        findViewById<Button>(R.id.codeBtn).setOnClickListener {
+            val field = findViewById<EditText>(R.id.codeInput)
+            var code = field.text.toString().trim()
+            if (code.isEmpty()) {
+                code = (1000 + (Math.random() * 9000).toInt()).toString()
+                field.setText(code)
+            }
+            if (mqtt.isRunning) mqtt.stop()
+            if (net.isRunning()) net.stop()
+            Discovery.stopBeacon()
+            if (mqtt.connect(code)) {
+                mqttMode = true
+                game.myId = 1 + (Math.random() * 4).toInt()
+                game.reset()
+                game.setWeapon(chosenWeapon)
+                roomIp.text = code
+                roomInfo.text = "Друзья вводят этот код и жмут ПО КОДУ. Работает через интернет, сеть не важна"
+                roomPanel.visibility = View.VISIBLE
+                setStatus("Комната " + code + " создана в интернете")
+            }
+        }
 
         findViewById<Button>(R.id.startBattleBtn).setOnClickListener {
             roomPanel.visibility = View.GONE
@@ -351,6 +387,16 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                     lastState = now
                     game.sendState()
                 }
+                if (weaponView.ready) {
+                    val rec = if (now - game.recoilAt < 160L) 1f - (now - game.recoilAt) / 160f else 0f
+                    var rel = 0f
+                    if (game.reloading) {
+                        val total = (game.reloadEnd - game.reloadStart).toFloat().coerceAtLeast(1f)
+                        val p = ((now - game.reloadStart) / total).coerceIn(0f, 1f)
+                        rel = kotlin.math.sin(p * Math.PI).toFloat()
+                    }
+                    weaponView.setPose(rec, rel, game.joyX, game.joyY)
+                }
                 overlay.invalidate()
             }
             handler.postDelayed(this, 16L)
@@ -366,6 +412,10 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         }
         menuPanel.visibility = View.GONE
         overlay.active = true
+        if (weaponView.ready) {
+            weaponView.visibility = View.VISIBLE
+            weaponView.setWeapon(chosenWeapon)
+        }
         overlay.showHint(7000)
         running = true
         lastTick = System.currentTimeMillis()
@@ -377,10 +427,17 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         overlay.active = false
         game.firing = false
         net.stop()
+        mqtt.stop()
+        mqttMode = false
         Discovery.stopBeacon()
+        if (weaponView.ready) weaponView.visibility = View.GONE
         roomPanel.visibility = View.GONE
         menuPanel.visibility = View.VISIBLE
         setStatus("Выход в меню")
+    }
+
+    private fun publish(o: JSONObject) {
+        if (mqttMode) mqtt.publish(o) else net.send(o)
     }
 
     private fun sendShot(to: Int, dmg: Int) {
@@ -423,23 +480,23 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
             "shoot" -> {
                 val to = msg.optInt("to", -1)
                 val dmg = msg.optInt("dmg", 0)
-                val from = msg.optInt("from", 0)
-                if (net.isHost) {
-                    val target = game.players[to] ?: return
-                    game.applyDamage(to, dmg, from)
+                val from = msg.optInt("from", msg.optInt("id", -1))
+                if (net.isHost) net.broadcast(msg, from)
+                if (to == game.myId && dmg > 0) {
+                    game.hurt(dmg, from, System.currentTimeMillis())
                     val o = JSONObject()
-                    o.put("t", "dmg")
-                    o.put("id", to)
-                    o.put("hp", target.hp)
+                    o.put("t", "hp")
+                    o.put("id", game.myId)
+                    o.put("hp", game.myHp)
                     o.put("by", from)
-                    net.broadcast(o, -1)
+                    publish(o)
                 }
             }
-            "dmg" -> {
+            "hp" -> {
                 val id = msg.optInt("id", -1)
                 val hp = msg.optInt("hp", 0)
                 val by = msg.optInt("by", -1)
-                if (id >= 0) game.setHp(id, hp, by)
+                if (id >= 0 && id != game.myId) game.setHp(id, hp, by)
             }
         }
     }
@@ -494,6 +551,8 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
         running = false
         handler.removeCallbacksAndMessages(null)
         net.stop()
+        mqtt.stop()
+        if (weaponView.ready) weaponView.destroy()
         audio.release()
         sensorManager?.unregisterListener(this)
     }

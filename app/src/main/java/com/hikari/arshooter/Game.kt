@@ -290,6 +290,20 @@ class Game {
     }
 
     /** Применить готовое HP (пришло по сети или посчитано на хосте). */
+    /** Урон по себе: применяет жертва, поэтому урон идёт в обе стороны одновременно. */
+    fun hurt(dmg: Int, byId: Int, now: Long) {
+        if (!alive || dmg <= 0) return
+        hurtAt = now
+        myHp = (myHp - dmg).coerceAtLeast(0)
+        if (myHp == 0) {
+            alive = false
+            deaths++
+            respawnAt = now + RESPAWN_MS
+            val k = players[byId]
+            addFeed((if (k != null) k.name else "Враг") + " вальнул тебя")
+        }
+    }
+
     fun setHp(id: Int, hp: Int, byId: Int) {
         val p = players[id] ?: return
         val was = p.hp

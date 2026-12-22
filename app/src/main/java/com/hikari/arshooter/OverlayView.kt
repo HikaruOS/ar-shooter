@@ -31,6 +31,7 @@ class OverlayView @JvmOverloads constructor(
     var onSwitchWeapon: (() -> Unit)? = null
 
     var active = false
+    var useSprite = true
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -160,6 +161,7 @@ class OverlayView @JvmOverloads constructor(
     // ---------- оружие ----------
 
     private fun drawWeapon(canvas: Canvas, g: Game, now: Long) {
+        if (!useSprite) return
         val w = width.toFloat()
         val h = height.toFloat()
         val bmp = weaponArt[g.weaponIndex % weaponArt.size] ?: return
