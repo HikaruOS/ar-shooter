@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity(), SensorEventListener {
                 code = (1000 + (Math.random() * 9000).toInt()).toString()
                 field.setText(code)
             }
-            if (mqtt.isRunning) mqtt.stop()
+            if (mqtt.running) mqtt.stop()
             if (net.isRunning()) net.stop()
             Discovery.stopBeacon()
             if (mqtt.connect(code)) {
